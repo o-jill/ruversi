@@ -452,27 +452,27 @@ fn duel_vs_edax(duellv : i8, depth : u8, cachesz : usize) {
     };
     let rfentbl = &ip.rfens_all();
     for rfen in rfentbl.iter() {
-        let turn = bitboard::SENTE;
+        let turn_edax = bitboard::SENTE;
         // prepare game
         let mut g = game::GameBB::from(rfen);
         g.set_cachesize(cachesz);
         g.set_verbose(&verbose);
         // play
-        g.starto_against_edax(f, depth, turn, &econf).unwrap();
+        g.starto_against_edax(f, depth, turn_edax, &econf).unwrap();
         dresult = g.kifu.winner();
         result = dresult.unwrap();
-        dr.sresult(result);
-        let turn = bitboard::GOTE;
+        dr.gresult(result);  // 自分は先手
+        let turn_edax = bitboard::GOTE;
         // prepare game
         let mut g = game::GameBB::from(rfen);
         g.set_cachesize(cachesz);
         g.set_verbose(&verbose);
-        g.starto_against_edax(f, depth, turn, &econf).unwrap();
+        g.starto_against_edax(f, depth, turn_edax, &econf).unwrap();
         dresult = g.kifu.winner();
         result = dresult.unwrap();
-        dr.gresult(result);
+        dr.sresult(result);  // 自分は後手
 
-        println!("{}", dr.opponent());
+        println!("{dr}");
     }
     let d = st.elapsed().as_millis() as f64 * 0.001;
     println!("processing time: {d:.2}sec");
@@ -511,31 +511,47 @@ fn duel_vs_cassio(duellv : i8, depth : u8, cachesz : usize) {
         },
         _ => { panic!("unknown thinking method.") }
     };
+    let n = ip.rfens_all().len() * 2;
     let rfentbl = &ip.rfens_all();
     for rfen in rfentbl.iter() {
-        let turn = bitboard::SENTE;
+        if verbose.is_silent() {
+            progress_bar_report(n, &dr);
+            // let idx = {
+            //     let dr = dresult.lock().unwrap();
+            //     dr.total as usize
+            // };
+            // const BAR_LENGTH : usize = 30;
+            // let prog = (2 * BAR_LENGTH * idx / n + 1) / 2;
+            // let rest = BAR_LENGTH - prog;
+            // let bar = "=".repeat(prog);
+            // let unbar = " ".repeat(rest);
+            // let res = {dresult.lock().unwrap().to_string_short()};
+
+            // eprint!("[{bar}{unbar}] {idx} / {n} {res}\r");
+        }
+        let turn_cassio = bitboard::SENTE;
         // prepare game
         let mut g = game::GameBB::from(rfen);
         g.set_cachesize(cachesz);
         g.set_verbose(&verbose);
         // play
-        g.start_against_via_cassio(f, depth, turn, econf).unwrap();
+        g.start_against_via_cassio(f, depth, turn_cassio, econf).unwrap();
         dresult = g.kifu.winner();
         result = dresult.unwrap();
-        dr.sresult(result);
+        dr.gresult(result);  // 自分は後手
 
-        let turn = bitboard::GOTE;
+        let turn_cassio = bitboard::GOTE;
         // prepare game
         let mut g = game::GameBB::from(rfen);
         g.set_cachesize(cachesz);
         g.set_verbose(&verbose);
         // play
-        g.start_against_via_cassio(f, depth, turn, econf).unwrap();
+        g.start_against_via_cassio(f, depth, turn_cassio, econf).unwrap();
         dresult = g.kifu.winner();
         result = dresult.unwrap();
-        dr.gresult(result);
+        dr.sresult(result);  // 自分は先手
 
-        println!("{}", dr.opponent());
+        println!("{dr}");
     }
     let d = st.elapsed().as_millis() as f64 * 0.001;
     println!("processing time: {d:.2}sec");
@@ -574,30 +590,30 @@ fn duel_vs_ruversi(duellv : i8, depth : u8, cachesz : usize) {
         _ => { panic!("unknown thinking method.") }
         };
     for rfen in rfentbl.iter() {
-        let turn = bitboard::SENTE;
+        let turn_another = bitboard::SENTE;
         // prepare game
         let mut g = game::GameBB::from(rfen);
         g.set_cachesize(cachesz);
         g.set_verbose(&verbose);
-        g.starto_against_ruversi(f, depth, turn, econf).unwrap();
+        g.starto_against_ruversi(f, depth, turn_another, econf).unwrap();
         dresult = g.kifu.winner();
         result = dresult.unwrap();
-        dr.sresult(result);
+        dr.gresult(result);  // 自分は後手
 
-        let turn = bitboard::GOTE;
+        let turn_another = bitboard::GOTE;
         // prepare game
         let mut g = game::GameBB::from(rfen);
         g.set_cachesize(cachesz);
         g.set_verbose(&verbose);
         // play
-        g.starto_against_ruversi(f, depth, turn, econf).unwrap();
+        g.starto_against_ruversi(f, depth, turn_another, econf).unwrap();
         dresult = g.kifu.winner();
         result = dresult.unwrap();
-        dr.gresult(result);
+        dr.sresult(result);  // 自分は先手
 
-        if !verbose.is_silent() {println!("{}", dr.opponent());}
+        if !verbose.is_silent() {println!("{dr}");}
     }
-    if verbose.is_silent() {println!("{}", dr.opponent());}
+    if verbose.is_silent() {println!("{dr}");}
     let d = st.elapsed().as_millis() as f64 * 0.001;
     println!("processing time: {d:.2}sec");
 }
