@@ -175,6 +175,21 @@ fn gen_kifu(n : Option<usize>, depth : u8, cachesz : usize) {
     // genkifu_single(rfentbl, depth, &format!("{grp:02}"), cachesz);
 }
 
+// puts progress to stderr.
+//
+// bar, # of plays, statistics
+fn progress_bar_report(n : usize, dr : &duelresult::DuelResult) {
+    let idx = dr.total as usize;
+    let res = dr.to_string_short();
+    const BAR_LENGTH : usize = 30;
+    let prog = (2 * BAR_LENGTH * idx / n + 1) / 2;
+    let rest = BAR_LENGTH - prog;
+    let bar = "=".repeat(prog);
+    let unbar = " ".repeat(rest);
+
+    eprint!("[{bar}{unbar}] {idx} / {n} {res}\r");
+}
+
 /// duel between 2 eval tables.
 /// # Arguments
 /// - ev1 : eval table 1.
@@ -266,16 +281,20 @@ fn duel_para(ev1 : &str, ev2 : &str, duellv : i8, depth : u8, cachesz : usize) {
     let n = rfentbl.len() * 4;
     for rfen in rfentbl.iter() {
         if verbose.is_silent() {
-            let idx = {
-                let dr = dresult.lock().unwrap();
-                dr.total as usize
-            };
-            const BAR_LENGTH : usize = 30;
-            let prog = (2 * BAR_LENGTH * idx / n + 1) / 2;
-            let rest = BAR_LENGTH - prog;
-            let bar = "=".repeat(prog);
-            let unbar = " ".repeat(rest);
-            eprint!("[{bar}{unbar}] {idx} / {n} \r");
+            let dr = dresult.lock().unwrap();
+            progress_bar_report(n, &dr);
+            // let idx = {
+            //     let dr = dresult.lock().unwrap();
+            //     dr.total as usize
+            // };
+            // const BAR_LENGTH : usize = 30;
+            // let prog = (2 * BAR_LENGTH * idx / n + 1) / 2;
+            // let rest = BAR_LENGTH - prog;
+            // let bar = "=".repeat(prog);
+            // let unbar = " ".repeat(rest);
+            // let res = {dresult.lock().unwrap().to_string_short()};
+
+            // eprint!("[{bar}{unbar}] {idx} / {n} {res}\r");
         }
         // prepare game
         let mut g = game::GameBB::from(rfen);
