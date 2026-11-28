@@ -268,6 +268,50 @@ function mannWhitneyU(groupA, groupB) {
     return [Z, 2 * (1 - jStat.normal.cdf(Math.abs(Z), 0, 1))];
 }
 
+function calcEloRating() {
+    const msg = document.getElementById("eloRatingMsg");
+    const result = document.getElementById("eloRating");
+
+    let txt1 = document.getElementById("playResult").value.trim();
+    let res1 = txt1.split(',');
+    if (res1.length < 3) {
+        msg.innerHTML = invalid_data;
+        return;
+    }
+
+    msg.innerHTML = '';
+
+    let win = + res1[0];
+    let draw = + res1[1];
+    let lose = + res1[2];
+
+    let winrate = win / (win + lose);
+    let winrate_draw = (win + draw * 0.5) / (win + draw + lose);
+
+    const ELO = 400.0;
+    const ELO_PER_LN10 = ELO / Math.LN10;
+
+    let r = ELO * Math.log10(winrate / (1.0 - winrate));
+    let r_draw = ELO * Math.log10(winrate_draw / (1.0 - winrate_draw));
+
+    let err_margin = 0.0;
+    let err_margin_draw = 0.0;
+    let total = win + draw + lose;
+    if (total != 0) {
+        let se = Math.sqrt(winrate * (1.0 - winrate) / total);
+        err_margin = ELO_PER_LN10 * se;
+        let se_draw = Math.sqrt(winrate_draw * (1.0 - winrate_draw) / total);
+        err_margin_draw = ELO_PER_LN10 * se_draw;
+    };
+
+    result.innerHTML =
+        "w/o draw: " + (winrate * 100).toFixed(2) + "% R: "
+            + r.toFixed(1) + " ± " + err_margin.toFixed(1) + "<br>";
+    result.innerHTML +=
+        "draw as 0.5 win: " + (winrate_draw * 100).toFixed(2) + "% R: "
+            + r_draw.toFixed(1) + " ± " + err_margin_draw.toFixed(1);
+}
+
 </script>
 <style type="text/css">
 input {
@@ -300,5 +344,13 @@ S.D. should be unbiased standard deviation!
 <input type="button" onclick="calc3U();" value="- calculate U -">
 <span id="result3"></span><br>
 <div id="stats3">stats will be here.</div>
+
+<hr>
+
+<div id="eloRating" style='font-size:2em;'>Elo will be here.</div>
+<span id="eloRatingMsg"></span><br>
+<input type="text" id="playResult" placeholder="win,draw,lose" size="15">
+<input type="button" onclick="calcEloRating();" value="- calculate Elo Rating -">
+
 </body>
 </html>
