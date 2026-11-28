@@ -186,6 +186,32 @@ macro_rules! bit_rightdown {
     };
 }
 
+const MASK_RIGHT : u64 = 0xfefefefefefefefeu64;
+const MASK_LEFT : u64 = 0x7f7f7f7f7f7f7f7fu64;
+const MASK_NONE : u64 = u64::MAX;
+// ある方向にたどっていってひっくり返せる位置のビットたちを返す
+//
+// ex. let legal = check_reverse_dir!(mine, oppo, empties, <<, 1, MASK_RIGHT);
+macro_rules! check_reverse_dir {
+    ($mine : expr, $oppo : expr, $empty : expr, $shift_dir : tt, $shift_val : expr, $mask : expr) => {
+        // 隣に相手の石があるから置けそうなところ
+        // 回り込んだビットはマスクで捨てる
+        {
+            let candidate = $empty & (($oppo $shift_dir ($shift_val)) & $mask);
+            let mut shifted = $mine;
+            let mut legal = 0u64;
+            while shifted != 0 {
+                // 隣のマスへ
+                shifted = (shifted $shift_dir ($shift_val)) & $mask;
+                legal |= shifted & candidate;  // 置けるマス
+                // 相手の石があったらチェックを継続
+                shifted &= $oppo;
+            }
+            legal
+        }
+    };
+}
+
 #[inline]
 pub fn index2x(xy : u8) -> u8 {
     xy % NUMCELL as u8
@@ -1223,6 +1249,56 @@ impl BitBoard {
         }
 
         Some(cells2vec(bits))
+    }
+
+    /// # Returns
+    /// - None : no empty cells.
+    /// - Some(vec![PASS])  : no available cells. pass.
+    /// - Some(Vec![n]) : available cells.
+    pub fn genmove(&self) -> Option<Vec<u8>> {
+        let stones = self.black | self.white;
+        if stones == u64::MAX {return None;}
+
+        let (mine, oppo) = if self.teban == SENTE {
+            (self.black, self.white)
+        } else {
+            (self.white, self.black)
+        };
+
+        let empties = !stones;  // 空きマス
+
+        let mut legal = 0u64;
+
+        // right
+        legal |= check_reverse_dir!(mine, oppo, empties, <<, 1, MASK_RIGHT);
+
+        // left
+        legal |= check_reverse_dir!(mine, oppo, empties, >>, 1, MASK_LEFT);
+
+        // up
+        legal |= check_reverse_dir!(mine, oppo, empties, >>, 8, MASK_NONE);
+
+        // down
+        legal |= check_reverse_dir!(mine, oppo, empties, <<, 8, MASK_NONE);
+
+        // right up
+        legal |= check_reverse_dir!(mine, oppo, empties, >>, NUMCELL - 1, MASK_RIGHT);
+
+        // left up
+        legal |= check_reverse_dir!(mine, oppo, empties, >>, NUMCELL + 1, MASK_LEFT);
+
+        // right down
+        legal |= check_reverse_dir!(mine, oppo, empties, <<, NUMCELL + 1, MASK_RIGHT);
+
+        // left down
+        legal |= check_reverse_dir!(mine, oppo, empties, <<, NUMCELL - 1, MASK_LEFT);
+
+        if legal == 0 {  // pass
+            // return Some(vec![]);
+            return Some(vec![PASS]);
+        }
+
+        Some(cells2vec(legal))
     }
 
     pub fn count(&self) -> i8 {
