@@ -1508,7 +1508,6 @@ impl BitBoard {
 
         let mut legal = 0u64;
 
-        // if true {
         if cfg!(feature="nosimd") {
             // right
             legal |= check_reverse_dir!(mine, oppo, empties, <<, 1, MASK_RIGHT);
@@ -1528,9 +1527,21 @@ impl BitBoard {
             legal |= check_reverse_dir!(mine, oppo, empties, <<, NUMCELL - 1, MASK_LEFT);
         } else {
             #[cfg(target_arch="aarch64")]
-            {}
+            {
+                // right, down
+                legal |= check_reverse_dir_lt_neon!(
+                    mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+                // right down, left down
+                legal |= check_reverse_dir_lt_neon!(
+                    mine, oppo, empties, NUMCELL + 1, NUMCELL - 1, MASK_RIGHT, MASK_LEFT);
+                // left, up
+                legal |= check_reverse_dir_gt_neon!(
+                    mine, oppo, empties, 1, 8, MASK_LEFT, MASK_NONE);
+                // right up, left up
+                legal |= check_reverse_dir_gt_neon!(
+                    mine, oppo, empties, NUMCELL - 1, NUMCELL + 1, MASK_RIGHT, MASK_LEFT);
+            }
             #[cfg(not (target_arch="aarch64"))]
-            // {
             if cfg!(feature="avx") {
                 // right, down, right down, left down
                 legal |= check_reverse_dir_lt_avx!(
