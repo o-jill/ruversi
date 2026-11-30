@@ -261,7 +261,7 @@ macro_rules! check_reverse_dir_gt {
 
 // ある方向にたどっていってひっくり返せる位置のビットたちを返す
 //
-// ex. let legal = check_reverse_dir_gt!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+// ex. let legal = check_reverse_dir_gt_avx!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
 macro_rules! check_reverse_dir_gt_avx {
     ($mine : expr, $oppo : expr, $empty : expr,
      $shift_val1 : expr, $shift_val2 : expr, $shift_val3 : expr, $shift_val4 : expr,
@@ -306,7 +306,7 @@ macro_rules! check_reverse_dir_gt_avx {
 
 // ある方向にたどっていってひっくり返せる位置のビットたちを返す
 //
-// ex. let legal = check_reverse_dir_gt!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+// ex. let legal = check_reverse_dir_lt!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
 macro_rules! check_reverse_dir_lt {
     ($mine : expr, $oppo : expr, $empty : expr,
      $shift_val1 : expr, $shift_val2 : expr, $mask1 : expr, $mask2 : expr) => {
@@ -347,7 +347,7 @@ macro_rules! check_reverse_dir_lt {
 
 // ある方向にたどっていってひっくり返せる位置のビットたちを返す
 //
-// ex. let legal = check_reverse_dir_gt!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+// ex. let legal = check_reverse_dir_gt_neon!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
 macro_rules! check_reverse_dir_gt_neon {
     ($mine : expr, $oppo : expr, $empty : expr,
      $shift_val1 : expr, $shift_val2 : expr, $mask1 : expr, $mask2 : expr) => {
@@ -363,7 +363,7 @@ macro_rules! check_reverse_dir_gt_neon {
 
 // ある方向にたどっていってひっくり返せる位置のビットたちを返す
 //
-// ex. let legal = check_reverse_dir_gt!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+// ex. let legal = check_reverse_dir_lt_neon!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
 macro_rules! check_reverse_dir_lt_neon {
     ($mine : expr, $oppo : expr, $empty : expr,
      $shift_val1 : expr, $shift_val2 : expr, $mask1 : expr, $mask2 : expr) => {
@@ -408,7 +408,7 @@ macro_rules! check_reverse_dir_lt_neon {
 
 // ある方向にたどっていってひっくり返せる位置のビットたちを返す
 //
-// ex. let legal = check_reverse_dir_gt!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+// ex. let legal = check_reverse_dir_lt_avx!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
 macro_rules! check_reverse_dir_lt_avx {
     ($mine : expr, $oppo : expr, $empty : expr,
      $shift_val1 : expr, $shift_val2 : expr, $shift_val3 : expr, $shift_val4 : expr,
