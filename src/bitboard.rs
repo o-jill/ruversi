@@ -356,7 +356,7 @@ macro_rules! check_reverse_dir_gt_neon {
         {
             check_reverse_dir_lt_neon!(
                 $mine, $oppo, $empty,
-                -($shift_val1), -($shift_val2), $mask1, $mask2)
+                -(($shift_val1) as i64), -(($shift_val2) as i64), $mask1, $mask2)
         }
     };
 }
@@ -373,9 +373,9 @@ macro_rules! check_reverse_dir_lt_neon {
             unsafe {
                 let empty = vdupq_n_u64($empty);
                 let oppo = vdupq_n_u64($oppo);
-                let shiftval = vcombine_u64(
-                    vdup_n_u64($shift_val1), vdup_n_u64($shift_val2));
-                let mask = vcombine_u64(
+                let shiftval = vcombine_s64(
+                    vdup_n_s64(($shift_val1) as i64), vdup_n_s64(($shift_val2) as i64));
+                let masks = vcombine_u64(
                     vdup_n_u64($mask1), vdup_n_u64($mask2));
                 let candidate = vandq_u64(
                     empty, vandq_u64(masks, vshlq_u64(oppo, shiftval)));
@@ -390,7 +390,7 @@ macro_rules! check_reverse_dir_lt_neon {
 
                     // 隣のマスへ
                     // shifted = (shifted $shift_dir ($shift_val)) & $mask;
-                    shifted = vandq_u64(vshlq_u64(shifted, shiftval));
+                    shifted = vandq_u64(vshlq_u64(shifted, shiftval), masks);
                     // legal |= shifted & candidate;  // 置けるマス
                     legal = vorrq_u64(
                         legal, vandq_u64(shifted, candidate));
@@ -400,7 +400,7 @@ macro_rules! check_reverse_dir_lt_neon {
                     shifted = vandq_u64(oppo, shifted);
                 }
                 vget_lane_u64::<0>(
-                    vorr_u64(vget_low_u64(legal), vget_high_u64(legal)));
+                    vorr_u64(vget_low_u64(legal), vget_high_u64(legal)))
             }
         }
     };
