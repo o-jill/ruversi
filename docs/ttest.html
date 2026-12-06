@@ -314,7 +314,7 @@ function calcEloRating() {
 
     // 引き分けを含まない
     let err_margin = 0.0;
-    let se = 999;
+    let se = 0;
     if (total_wo_draw != 0) {
         se = Math.sqrt(winrate * (1.0 - winrate) / total_wo_draw);
     }
@@ -325,9 +325,16 @@ function calcEloRating() {
     let se_draw = Math.sqrt(winrate_draw * (1.0 - winrate_draw) / total_w_draw);
     err_margin_draw = ELO_PER_LN10 * se_draw;
 
-    result.innerHTML =
-        "w/o draw: " + (winrate * 100).toFixed(2) + "% R: "
-            + r.toFixed(1) + " ± " + err_margin.toFixed(1) + "<br>";
+    // 引き分けを含まない
+    if (total_wo_draw == 0) {
+        result.innerHTML = "w/o draw: WIN + LOSE = zero...<br>";
+    } else {
+        result.innerHTML =
+            "w/o draw: " + (winrate * 100).toFixed(2) + "% R: "
+                + r.toFixed(1) + " ± " + err_margin.toFixed(1) + "<br>";
+    }
+
+    // 引き分けを0.5勝
     result.innerHTML +=
         "draw as 0.5 win: " + (winrate_draw * 100).toFixed(2) + "% R: "
             + r_draw.toFixed(1) + " ± " + err_margin_draw.toFixed(1);
