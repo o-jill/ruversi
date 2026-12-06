@@ -278,15 +278,33 @@ function calcEloRating() {
         msg.innerHTML = invalid_data;
         return;
     }
+    for (let i = 0; i < 3; ++i) {
+        // 数字じゃない
+        if (!Number.isFinite(Number(res1[i]))) {
+            msg.innerHTML = invalid_data;
+            return;
+        }
+    }
 
     msg.innerHTML = '';
 
     let win = + res1[0];
     let draw = + res1[1];
     let lose = + res1[2];
+    let total_wo_draw = win + lose;
+    let total_w_draw = win + draw + lose;
+    if (win < 0 || draw < 0 || lose < 0 || total_w_draw == 0) {
+        msg.innerHTML = invalid_data;
+        return;
+    }
 
-    let winrate = win / (win + lose);
-    let winrate_draw = (win + draw * 0.5) / (win + draw + lose);
+    // 引き分けを含まない勝率
+    let winrate = 0.5;
+    if (total_wo_draw != 0) {
+        winrate = win / total_wo_draw;
+    }
+    // 引き分けを0.5勝とした勝率
+    let winrate_draw = (win + draw * 0.5) / total_w_draw;
 
     const ELO = 400.0;
     const ELO_PER_LN10 = ELO / Math.LN10;
@@ -294,15 +312,18 @@ function calcEloRating() {
     let r = ELO * Math.log10(winrate / (1.0 - winrate));
     let r_draw = ELO * Math.log10(winrate_draw / (1.0 - winrate_draw));
 
+    // 引き分けを含まない
     let err_margin = 0.0;
+    let se = 999;
+    if (total_wo_draw != 0) {
+        se = Math.sqrt(winrate * (1.0 - winrate) / total_wo_draw);
+    }
+    err_margin = ELO_PER_LN10 * se;
+
+    // 引き分けを0.5勝
     let err_margin_draw = 0.0;
-    let total = win + draw + lose;
-    if (total != 0) {
-        let se = Math.sqrt(winrate * (1.0 - winrate) / total);
-        err_margin = ELO_PER_LN10 * se;
-        let se_draw = Math.sqrt(winrate_draw * (1.0 - winrate_draw) / total);
-        err_margin_draw = ELO_PER_LN10 * se_draw;
-    };
+    let se_draw = Math.sqrt(winrate_draw * (1.0 - winrate_draw) / total_w_draw);
+    err_margin_draw = ELO_PER_LN10 * se_draw;
 
     result.innerHTML =
         "w/o draw: " + (winrate * 100).toFixed(2) + "% R: "
