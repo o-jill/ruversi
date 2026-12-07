@@ -383,7 +383,7 @@ macro_rules! check_reverse_dir_lt_neon {
                 let mut legal = vdupq_n_u64(0u64);
                 loop {
                     let tz2 = vandq_u64(shifted, masks);
-                    let tz1 = vand_u64(vget_low_u64(tz2), vget_high_u64(tz2));
+                    let tz1 = vorr_u64(vget_low_u64(tz2), vget_high_u64(tz2));
                     if vget_lane_u64::<0>(tz1) == 0 {
                         break;
                     }
