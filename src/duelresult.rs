@@ -121,8 +121,8 @@ impl DuelResult {
         let r = ELO * (winrate / (1.0 - winrate)).log10();
 
         let err_margin = if self.total != 0 {
-            let se = (winrate * (1.0 - winrate) / self.total as f64).sqrt();
-            ELO / std::f64::consts::LN_10 * se
+            let se = (winrate * (1.0 - winrate) * self.total as f64).sqrt();
+            ELO / std::f64::consts::LN_10 / se
         } else {
             0.0
         };
