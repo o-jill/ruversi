@@ -315,16 +315,18 @@ function calcEloRating() {
     // 引き分けを含まない
     let err_margin = 0.0;
     let se = 0;
+    let confidencial_interval = 0.0;
     if (total_wo_draw != 0) {
         // se = Math.sqrt(winrate * (1.0 - winrate) / total_wo_draw);
         se = Math.sqrt(winrate * (1.0 - winrate) * total_wo_draw);
         err_margin = ELO_PER_LN10 / se;
+        confidencial_interval = err_margin * 1.96;
     }
 
     // 引き分けを0.5勝
-    let err_margin_draw = 0.0;
     let se_draw = Math.sqrt(winrate_draw * (1.0 - winrate_draw) * total_w_draw);
-    err_margin_draw = ELO_PER_LN10 / se_draw;
+    let err_margin_draw = ELO_PER_LN10 / se_draw;
+    let confidencial_interval_draw = err_margin_draw * 1.96;
 
     // 引き分けを含まない
     if (total_wo_draw == 0) {
@@ -332,13 +334,15 @@ function calcEloRating() {
     } else {
         result.innerHTML =
             "w/o draw: " + (winrate * 100).toFixed(2) + "% R: "
-                + r.toFixed(1) + " ± " + err_margin.toFixed(1) + "<br>";
+                + r.toFixed(1) + " ± " + err_margin.toFixed(1)
+                + " 95%: " + confidencial_interval.toFixed(1) + "<br>";
     }
 
     // 引き分けを0.5勝
     result.innerHTML +=
         "draw as 0.5 win: " + (winrate_draw * 100).toFixed(2) + "% R: "
-            + r_draw.toFixed(1) + " ± " + err_margin_draw.toFixed(1);
+            + r_draw.toFixed(1) + " ± " + err_margin_draw.toFixed(1)
+            + " 95%: " + confidencial_interval_draw.toFixed(1);
 }
 
 </script>
