@@ -316,14 +316,15 @@ function calcEloRating() {
     let err_margin = 0.0;
     let se = 0;
     if (total_wo_draw != 0) {
-        se = Math.sqrt(winrate * (1.0 - winrate) / total_wo_draw);
+        // se = Math.sqrt(winrate * (1.0 - winrate) / total_wo_draw);
+        se = Math.sqrt(winrate * (1.0 - winrate) * total_wo_draw);
+        err_margin = ELO_PER_LN10 / se;
     }
-    err_margin = ELO_PER_LN10 * se;
 
     // 引き分けを0.5勝
     let err_margin_draw = 0.0;
-    let se_draw = Math.sqrt(winrate_draw * (1.0 - winrate_draw) / total_w_draw);
-    err_margin_draw = ELO_PER_LN10 * se_draw;
+    let se_draw = Math.sqrt(winrate_draw * (1.0 - winrate_draw) * total_w_draw);
+    err_margin_draw = ELO_PER_LN10 / se_draw;
 
     // 引き分けを含まない
     if (total_wo_draw == 0) {
