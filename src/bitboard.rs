@@ -186,6 +186,271 @@ macro_rules! bit_rightdown {
     };
 }
 
+const MASK_RIGHT : u64 = 0xfefefefefefefefeu64;
+const MASK_LEFT : u64 = 0x7f7f7f7f7f7f7f7fu64;
+const MASK_NONE : u64 = u64::MAX;
+// ある方向にたどっていってひっくり返せる位置のビットたちを返す
+//
+// ex. let legal = check_reverse_dir!(mine, oppo, empties, <<, 1, MASK_RIGHT);
+macro_rules! check_reverse_dir {
+    ($mine : expr, $oppo : expr, $empty : expr, $shift_dir : tt, $shift_val : expr, $mask : expr) => {
+        // 隣に相手の石があるから置けそうなところ
+        // 回り込んだビットはマスクで捨てる
+        {
+            let candidate = $empty & (($oppo $shift_dir ($shift_val)) & $mask);
+            let mut shifted = $mine;
+            let mut legal = 0u64;
+            while shifted != 0 {
+                // 隣のマスへ
+                shifted = (shifted $shift_dir ($shift_val)) & $mask;
+                legal |= shifted & candidate;  // 置けるマス
+                // 相手の石があったらチェックを継続
+                shifted &= $oppo;
+            }
+            legal
+        }
+    };
+}
+
+macro_rules! _mm_shuffle_order {
+    ($p4 : expr, $p3 : expr, $p2 : expr, $p1 : expr) => {
+        (($p1) | (($p2) << 2) | (($p3) << 4) | (($p4) << 6))
+    }
+}
+
+// ある方向にたどっていってひっくり返せる位置のビットたちを返す
+//
+// ex. let legal = check_reverse_dir_gt!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+macro_rules! check_reverse_dir_gt {
+    ($mine : expr, $oppo : expr, $empty : expr,
+     $shift_val1 : expr, $shift_val2 : expr, $mask1 : expr, $mask2 : expr) => {
+        // 隣に相手の石があるから置けそうなところ
+        // 回り込んだビットはマスクで捨てる
+        {
+            unsafe {
+                let empty = x86_64::_mm_set_epi64x($empty as i64, $empty as i64);
+                let oppo = x86_64::_mm_set_epi64x($oppo as i64, $oppo as i64);
+                let shiftval = x86_64::_mm_set_epi64x($shift_val1 as i64, $shift_val2 as i64);
+                let masks = x86_64::_mm_set_epi64x($mask1 as i64, $mask2 as i64);
+                let candidate = x86_64::_mm_and_si128(
+                    empty, x86_64::_mm_and_si128(
+                        masks, x86_64::_mm_srlv_epi64(oppo, shiftval)));
+                let mut shifted = x86_64::_mm_set_epi64x($mine as i64, $mine as i64);
+                let mut legal = x86_64::_mm_setzero_si128();
+                while x86_64::_mm_testz_si128(shifted, masks) == 0 {
+                    // 隣のマスへ
+                    // shifted = (shifted $shift_dir ($shift_val)) & $mask;
+                    shifted = x86_64::_mm_and_si128(
+                        masks, x86_64::_mm_srlv_epi64(shifted, shiftval));
+                    // legal |= shifted & candidate;  // 置けるマス
+                    legal = x86_64::_mm_or_si128(
+                        legal, x86_64::_mm_and_si128(shifted, candidate));
+
+                    // 相手の石があったらチェックを継続
+                    // shifted &= $oppo;
+                    shifted = x86_64::_mm_and_si128(oppo, shifted);
+                }
+                let mut ret = [0u64 ; 2];
+                x86_64::_mm_storeu_si128(
+                    ret.as_mut_ptr() as *mut x86_64::__m128i, legal);
+                ret[0] | ret[1]
+            }
+        }
+    };
+}
+
+// ある方向にたどっていってひっくり返せる位置のビットたちを返す
+//
+// ex. let legal = check_reverse_dir_gt_avx!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+macro_rules! check_reverse_dir_gt_avx {
+    ($mine : expr, $oppo : expr, $empty : expr,
+     $shift_val1 : expr, $shift_val2 : expr, $shift_val3 : expr, $shift_val4 : expr,
+     $mask1 : expr, $mask2 : expr, $mask3 : expr, $mask4 : expr) => {
+        // 隣に相手の石があるから置けそうなところ
+        // 回り込んだビットはマスクで捨てる
+        {
+            unsafe {
+                let empty = x86_64::_mm256_set1_epi64x($empty as i64);
+                let oppo = x86_64::_mm256_set1_epi64x($oppo as i64);
+                let shiftval = x86_64::_mm256_set_epi64x(
+                    $shift_val1 as i64, $shift_val2 as i64,
+                    $shift_val3 as i64, $shift_val4 as i64);
+                let masks = x86_64::_mm256_set_epi64x(
+                    $mask1 as i64, $mask2 as i64, $mask3 as i64, $mask4 as i64);
+                let candidate = x86_64::_mm256_and_si256(
+                    empty, x86_64::_mm256_and_si256(
+                        masks, x86_64::_mm256_srlv_epi64(oppo, shiftval)));
+                let mut shifted = x86_64::_mm256_set1_epi64x($mine as i64);
+                let mut legal = x86_64::_mm256_setzero_si256();
+                while x86_64::_mm256_testz_si256(shifted, masks) == 0 {
+                    // 隣のマスへ
+                    // shifted = (shifted $shift_dir ($shift_val)) & $mask;
+                    shifted = x86_64::_mm256_and_si256(
+                        masks, x86_64::_mm256_srlv_epi64(shifted, shiftval));
+                    // legal |= shifted & candidate;  // 置けるマス
+                    legal = x86_64::_mm256_or_si256(
+                        legal, x86_64::_mm256_and_si256(shifted, candidate));
+
+                    // 相手の石があったらチェックを継続
+                    // shifted &= $oppo;
+                    shifted = x86_64::_mm256_and_si256(oppo, shifted);
+                }
+                let mut ret = [0u64 ; 4];
+                x86_64::_mm256_storeu_si256(
+                    ret.as_mut_ptr() as *mut x86_64::__m256i, legal);
+                ret[0] | ret[1] | ret[2] | ret[3]
+            }
+        }
+    };
+}
+
+// ある方向にたどっていってひっくり返せる位置のビットたちを返す
+//
+// ex. let legal = check_reverse_dir_lt!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+macro_rules! check_reverse_dir_lt {
+    ($mine : expr, $oppo : expr, $empty : expr,
+     $shift_val1 : expr, $shift_val2 : expr, $mask1 : expr, $mask2 : expr) => {
+        // 隣に相手の石があるから置けそうなところ
+        // 回り込んだビットはマスクで捨てる
+        {
+            unsafe {
+                let empty = x86_64::_mm_set_epi64x($empty as i64, $empty as i64);
+                let oppo = x86_64::_mm_set_epi64x($oppo as i64, $oppo as i64);
+                let shiftval = x86_64::_mm_set_epi64x($shift_val1 as i64, $shift_val2 as i64);
+                let masks = x86_64::_mm_set_epi64x($mask1 as i64, $mask2 as i64);
+                let candidate = x86_64::_mm_and_si128(
+                    empty, x86_64::_mm_and_si128(
+                        masks, x86_64::_mm_sllv_epi64(oppo, shiftval)));
+                let mut shifted = x86_64::_mm_set_epi64x($mine as i64, $mine as i64);
+                let mut legal = x86_64::_mm_setzero_si128();
+                while x86_64::_mm_testz_si128(shifted, masks) == 0 {
+                    // 隣のマスへ
+                    // shifted = (shifted $shift_dir ($shift_val)) & $mask;
+                    shifted = x86_64::_mm_and_si128(
+                        masks, x86_64::_mm_sllv_epi64(shifted, shiftval));
+                    // legal |= shifted & candidate;  // 置けるマス
+                    legal = x86_64::_mm_or_si128(
+                        legal, x86_64::_mm_and_si128(shifted, candidate));
+
+                    // 相手の石があったらチェックを継続
+                    // shifted &= $oppo;
+                    shifted = x86_64::_mm_and_si128(oppo, shifted);
+                }
+                let mut ret = [0u64 ; 2];
+                x86_64::_mm_storeu_si128(
+                    ret.as_mut_ptr() as *mut x86_64::__m128i, legal);
+                ret[0] | ret[1]
+            }
+        }
+    };
+}
+
+// ある方向にたどっていってひっくり返せる位置のビットたちを返す
+//
+// ex. let legal = check_reverse_dir_gt_neon!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+macro_rules! check_reverse_dir_gt_neon {
+    ($mine : expr, $oppo : expr, $empty : expr,
+     $shift_val1 : expr, $shift_val2 : expr, $mask1 : expr, $mask2 : expr) => {
+        // 隣に相手の石があるから置けそうなところ
+        // 回り込んだビットはマスクで捨てる
+        {
+            check_reverse_dir_lt_neon!(
+                $mine, $oppo, $empty,
+                -(($shift_val1) as i64), -(($shift_val2) as i64), $mask1, $mask2)
+        }
+    };
+}
+
+// ある方向にたどっていってひっくり返せる位置のビットたちを返す
+//
+// ex. let legal = check_reverse_dir_lt_neon!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+macro_rules! check_reverse_dir_lt_neon {
+    ($mine : expr, $oppo : expr, $empty : expr,
+     $shift_val1 : expr, $shift_val2 : expr, $mask1 : expr, $mask2 : expr) => {
+        // 隣に相手の石があるから置けそうなところ
+        // 回り込んだビットはマスクで捨てる
+        {
+            unsafe {
+                let empty = vdupq_n_u64($empty);
+                let oppo = vdupq_n_u64($oppo);
+                let shiftval = vcombine_s64(
+                    vdup_n_s64(($shift_val1) as i64), vdup_n_s64(($shift_val2) as i64));
+                let masks = vcombine_u64(
+                    vdup_n_u64($mask1), vdup_n_u64($mask2));
+                let candidate = vandq_u64(
+                    empty, vandq_u64(masks, vshlq_u64(oppo, shiftval)));
+                let mut shifted = vdupq_n_u64($mine);
+                let mut legal = vdupq_n_u64(0u64);
+                loop {
+                    let tz2 = vandq_u64(shifted, masks);
+                    let tz1 = vorr_u64(vget_low_u64(tz2), vget_high_u64(tz2));
+                    if vget_lane_u64::<0>(tz1) == 0 {
+                        break;
+                    }
+
+                    // 隣のマスへ
+                    // shifted = (shifted $shift_dir ($shift_val)) & $mask;
+                    shifted = vandq_u64(vshlq_u64(shifted, shiftval), masks);
+                    // legal |= shifted & candidate;  // 置けるマス
+                    legal = vorrq_u64(
+                        legal, vandq_u64(shifted, candidate));
+
+                    // 相手の石があったらチェックを継続
+                    // shifted &= $oppo;
+                    shifted = vandq_u64(oppo, shifted);
+                }
+                vget_lane_u64::<0>(
+                    vorr_u64(vget_low_u64(legal), vget_high_u64(legal)))
+            }
+        }
+    };
+}
+
+// ある方向にたどっていってひっくり返せる位置のビットたちを返す
+//
+// ex. let legal = check_reverse_dir_lt_avx!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+macro_rules! check_reverse_dir_lt_avx {
+    ($mine : expr, $oppo : expr, $empty : expr,
+     $shift_val1 : expr, $shift_val2 : expr, $shift_val3 : expr, $shift_val4 : expr,
+     $mask1 : expr, $mask2 : expr, $mask3 : expr, $mask4 : expr) => {
+        // 隣に相手の石があるから置けそうなところ
+        // 回り込んだビットはマスクで捨てる
+        {
+            unsafe {
+                let empty = x86_64::_mm256_set1_epi64x($empty as i64);
+                let oppo = x86_64::_mm256_set1_epi64x($oppo as i64);
+                let shiftval = x86_64::_mm256_set_epi64x(
+                    $shift_val1 as i64, $shift_val2 as i64,
+                    $shift_val3 as i64, $shift_val4 as i64);
+                let masks = x86_64::_mm256_set_epi64x(
+                    $mask1 as i64, $mask2 as i64, $mask3 as i64, $mask4 as i64);
+                let candidate = x86_64::_mm256_and_si256(
+                    empty, x86_64::_mm256_and_si256(
+                        masks, x86_64::_mm256_sllv_epi64(oppo, shiftval)));
+                let mut shifted = x86_64::_mm256_set1_epi64x($mine as i64);
+                let mut legal = x86_64::_mm256_setzero_si256();
+                while x86_64::_mm256_testz_si256(shifted, masks) == 0 {
+                    // 隣のマスへ
+                    // shifted = (shifted $shift_dir ($shift_val)) & $mask;
+                    shifted = x86_64::_mm256_and_si256(
+                        masks, x86_64::_mm256_sllv_epi64(shifted, shiftval));
+                    // legal |= shifted & candidate;  // 置けるマス
+                    legal = x86_64::_mm256_or_si256(
+                        legal, x86_64::_mm256_and_si256(shifted, candidate));
+
+                    // 相手の石があったらチェックを継続
+                    // shifted &= $oppo;
+                    shifted = x86_64::_mm256_and_si256(oppo, shifted);
+                }
+                let mut ret = [0u64 ; 4];
+                x86_64::_mm256_storeu_si256(
+                    ret.as_mut_ptr() as *mut x86_64::__m256i, legal);
+                ret[0] | ret[1] | ret[2] | ret[3]
+            }
+        }
+     };
+}
+
 #[inline]
 pub fn index2x(xy : u8) -> u8 {
     xy % NUMCELL as u8
@@ -1136,7 +1401,7 @@ impl BitBoard {
     /// - None : no empty cells.
     /// - Some(vec![PASS])  : no available cells. pass.
     /// - Some(Vec![n]) : available cells.
-    pub fn genmove(&self) -> Option<Vec<u8>> {
+    pub fn genmove_original(&self) -> Option<Vec<u8>> {
         let stones = self.black | self.white;
         if stones == u64::MAX {return None;}
 
@@ -1223,6 +1488,91 @@ impl BitBoard {
         }
 
         Some(cells2vec(bits))
+    }
+
+    /// # Returns
+    /// - None : no empty cells.
+    /// - Some(vec![PASS])  : no available cells. pass.
+    /// - Some(Vec![n]) : available cells.
+    pub fn genmove(&self) -> Option<Vec<u8>> {
+        let stones = self.black | self.white;
+        if stones == u64::MAX {return None;}
+
+        let (mine, oppo) = if self.teban == SENTE {
+            (self.black, self.white)
+        } else {
+            (self.white, self.black)
+        };
+
+        let empties = !stones;  // 空きマス
+
+        let mut legal = 0u64;
+
+        if cfg!(feature="nosimd") {
+            // right
+            legal |= check_reverse_dir!(mine, oppo, empties, <<, 1, MASK_RIGHT);
+            // left
+            legal |= check_reverse_dir!(mine, oppo, empties, >>, 1, MASK_LEFT);
+            // up
+            legal |= check_reverse_dir!(mine, oppo, empties, >>, 8, MASK_NONE);
+            // down
+            legal |= check_reverse_dir!(mine, oppo, empties, <<, 8, MASK_NONE);
+            // right up
+            legal |= check_reverse_dir!(mine, oppo, empties, >>, NUMCELL - 1, MASK_RIGHT);
+            // left up
+            legal |= check_reverse_dir!(mine, oppo, empties, >>, NUMCELL + 1, MASK_LEFT);
+            // right down
+            legal |= check_reverse_dir!(mine, oppo, empties, <<, NUMCELL + 1, MASK_RIGHT);
+            // left down
+            legal |= check_reverse_dir!(mine, oppo, empties, <<, NUMCELL - 1, MASK_LEFT);
+        } else {
+            #[cfg(target_arch="aarch64")]
+            {
+                // right, down
+                legal |= check_reverse_dir_lt_neon!(
+                    mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+                // right down, left down
+                legal |= check_reverse_dir_lt_neon!(
+                    mine, oppo, empties, NUMCELL + 1, NUMCELL - 1, MASK_RIGHT, MASK_LEFT);
+                // left, up
+                legal |= check_reverse_dir_gt_neon!(
+                    mine, oppo, empties, 1, 8, MASK_LEFT, MASK_NONE);
+                // right up, left up
+                legal |= check_reverse_dir_gt_neon!(
+                    mine, oppo, empties, NUMCELL - 1, NUMCELL + 1, MASK_RIGHT, MASK_LEFT);
+            }
+            #[cfg(not (target_arch="aarch64"))]
+            if cfg!(feature="avx") {
+                // right, down, right down, left down
+                legal |= check_reverse_dir_lt_avx!(
+                    mine, oppo, empties, 1, 8, NUMCELL + 1, NUMCELL - 1,
+                    MASK_RIGHT, MASK_NONE, MASK_RIGHT, MASK_LEFT);
+                // left, up, right up, left up
+                legal |= check_reverse_dir_gt_avx!(
+                    mine, oppo, empties, 1, 8, NUMCELL - 1, NUMCELL + 1,
+                    MASK_LEFT, MASK_NONE, MASK_RIGHT, MASK_LEFT);
+            } else {
+                // right, down
+                legal |= check_reverse_dir_lt!(
+                    mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
+                // right down, left down
+                legal |= check_reverse_dir_lt!(
+                    mine, oppo, empties, NUMCELL + 1, NUMCELL - 1, MASK_RIGHT, MASK_LEFT);
+                // left, up
+                legal |= check_reverse_dir_gt!(
+                    mine, oppo, empties, 1, 8, MASK_LEFT, MASK_NONE);
+                // right up, left up
+                legal |= check_reverse_dir_gt!(
+                    mine, oppo, empties, NUMCELL - 1, NUMCELL + 1, MASK_RIGHT, MASK_LEFT);
+            }
+        }
+
+        if legal == 0 {  // pass
+            // return Some(vec![]);
+            return Some(vec![PASS]);
+        }
+
+        Some(cells2vec(legal))
     }
 
     pub fn count(&self) -> i8 {

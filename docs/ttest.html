@@ -268,6 +268,83 @@ function mannWhitneyU(groupA, groupB) {
     return [Z, 2 * (1 - jStat.normal.cdf(Math.abs(Z), 0, 1))];
 }
 
+function calcEloRating() {
+    const msg = document.getElementById("eloRatingMsg");
+    const result = document.getElementById("eloRating");
+
+    let txt1 = document.getElementById("playResult").value.trim();
+    let res1 = txt1.split(',');
+    if (res1.length < 3) {
+        msg.innerHTML = invalid_data;
+        return;
+    }
+    for (let i = 0; i < 3; ++i) {
+        // 数字じゃない
+        if (!Number.isFinite(Number(res1[i]))) {
+            msg.innerHTML = invalid_data;
+            return;
+        }
+    }
+
+    msg.innerHTML = '';
+
+    let win = + res1[0];
+    let draw = + res1[1];
+    let lose = + res1[2];
+    let total_wo_draw = win + lose;
+    let total_w_draw = win + draw + lose;
+    if (win < 0 || draw < 0 || lose < 0 || total_w_draw == 0) {
+        msg.innerHTML = invalid_data;
+        return;
+    }
+
+    // 引き分けを含まない勝率
+    let winrate = 0.5;
+    if (total_wo_draw != 0) {
+        winrate = win / total_wo_draw;
+    }
+    // 引き分けを0.5勝とした勝率
+    let winrate_draw = (win + draw * 0.5) / total_w_draw;
+
+    const ELO = 400.0;
+    const ELO_PER_LN10 = ELO / Math.LN10;
+
+    let r = ELO * Math.log10(winrate / (1.0 - winrate));
+    let r_draw = ELO * Math.log10(winrate_draw / (1.0 - winrate_draw));
+
+    // 引き分けを含まない
+    let err_margin = 0.0;
+    let se = 0;
+    let confidencial_interval = 0.0;
+    if (total_wo_draw != 0) {
+        // se = Math.sqrt(winrate * (1.0 - winrate) / total_wo_draw);
+        se = Math.sqrt(winrate * (1.0 - winrate) * total_wo_draw);
+        err_margin = ELO_PER_LN10 / se;
+        confidencial_interval = err_margin * 1.96;
+    }
+
+    // 引き分けを0.5勝
+    let se_draw = Math.sqrt(winrate_draw * (1.0 - winrate_draw) * total_w_draw);
+    let err_margin_draw = ELO_PER_LN10 / se_draw;
+    let confidencial_interval_draw = err_margin_draw * 1.96;
+
+    // 引き分けを含まない
+    if (total_wo_draw == 0) {
+        result.innerHTML = "w/o draw: WIN + LOSE = zero...<br>";
+    } else {
+        result.innerHTML =
+            "w/o draw: " + (winrate * 100).toFixed(2) + "% R: "
+                + r.toFixed(1) + " ± " + err_margin.toFixed(1)
+                + " 95%: " + confidencial_interval.toFixed(1) + "<br>";
+    }
+
+    // 引き分けを0.5勝
+    result.innerHTML +=
+        "draw as 0.5 win: " + (winrate_draw * 100).toFixed(2) + "% R: "
+            + r_draw.toFixed(1) + " ± " + err_margin_draw.toFixed(1)
+            + " 95%: " + confidencial_interval_draw.toFixed(1);
+}
+
 </script>
 <style type="text/css">
 input {
@@ -300,5 +377,13 @@ S.D. should be unbiased standard deviation!
 <input type="button" onclick="calc3U();" value="- calculate U -">
 <span id="result3"></span><br>
 <div id="stats3">stats will be here.</div>
+
+<hr>
+
+<div id="eloRating" style='font-size:2em;'>Elo will be here.</div>
+<span id="eloRatingMsg"></span><br>
+<input type="text" id="playResult" placeholder="win,draw,lose" size="15">
+<input type="button" onclick="calcEloRating();" value="- calculate Elo Rating -">
+
 </body>
 </html>

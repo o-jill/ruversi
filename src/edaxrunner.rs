@@ -149,10 +149,18 @@ impl EdaxRunner {
          self.obf2file(obf);
          std::env::set_current_dir(&self.curdir).unwrap();
         let mut cmd = Command::new(&self.path);
-        cmd.arg("--solve").arg(&self.obfpath)
-            .arg("--eval-file").arg(&self.evfile).args(&self.args)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+        if self.path.is_empty() {
+            return Err(std::io::ErrorKind::NotFound.into());
+        }
+        cmd.arg("--solve").arg(&self.obfpath);
+
+        if !self.evfile.is_empty() {
+            cmd.arg("--eval-file").arg(&self.evfile);
+        }
+        if !self.args.is_empty() {
+            cmd.args(&self.args);
+        }
+        cmd.stdout(Stdio::piped()).stderr(Stdio::null());
         // eprintln!("cmd:{cmd:?}");
         cmd.spawn()
     }
@@ -315,10 +323,15 @@ impl RuversiRunner {
     fn spawn(&self, rfen : &str) -> std::io::Result<Child> {
         std::env::set_current_dir(&self.curdir).unwrap();
         let mut cmd = Command::new(&self.path);
-        cmd.arg("--rfen").arg(rfen).arg("--ev1").arg(&self.evfile)
-            .args(&self.args)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+        cmd.arg("--rfen").arg(rfen);
+        if !self.evfile.is_empty() {
+            cmd.arg("--ev1").arg(&self.evfile);
+        }
+        if !self.args.is_empty() {
+            cmd.args(&self.args);
+        }
+        cmd.stdout(Stdio::piped())
+           .stderr(Stdio::null());
         if self.verbose {eprintln!("cmd:{cmd:?}");}
         cmd.spawn()
     }
@@ -462,9 +475,16 @@ impl CassioRunner {
     fn spawn(&self) -> std::io::Result<Child> {
         std::env::set_current_dir(&self.curdir).unwrap();
         let mut cmd = Command::new(&self.path);
-        cmd.arg(&self.cas)
-            .arg("-eval-file").arg(&self.evfile).args(&self.args)
-            .stdin(Stdio::piped())
+        if !self.evfile.is_empty() {
+            cmd.arg("-eval-file").arg(&self.evfile);
+        }
+        if !self.cas.is_empty() {
+            cmd.arg(&self.cas);
+        }
+        if !self.args.is_empty() {
+            cmd.args(&self.args);
+        }
+        cmd.stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         // println!("cmd:{cmd:?}");

@@ -121,13 +121,29 @@ impl DuelResult {
         let r = ELO * (winrate / (1.0 - winrate)).log10();
 
         let err_margin = if self.total != 0 {
-            let se = (winrate * (1.0 - winrate) / self.total as f64).sqrt();
-            ELO / std::f64::consts::LN_10 * se
+            let se = (winrate * (1.0 - winrate) * self.total as f64).sqrt();
+            ELO / std::f64::consts::LN_10 / se
         } else {
             0.0
         };
 
         (r, err_margin * 1.96)
+    }
+
+    // returns statistics.
+    pub fn to_string_short(&self) -> String {
+        if self.total == 0 {return "-,-,-,-%,R-".to_string();}
+
+        let twin = self.win[SENTE] + self.win[GOTE];
+        let tdraw = self.draw[SENTE] + self.draw[GOTE];
+        let tlose = self.lose[SENTE] + self.lose[GOTE];
+
+        let winrate = self.winrate();
+        let winrate100 = 100.0 * winrate;
+
+        let (r, _confidence_interval) = self.elo();
+
+        format!("{twin},{tdraw},{tlose},{winrate100:.2}%,R{r:+.1}")
     }
 }
 
