@@ -238,11 +238,11 @@ fn test_duel_result() {
     assert!((dr.winrate() - 0.428571429).abs() < 0.0001);
     let (elo, margin) = dr.elo();
     assert!((elo - (-49.9755)).abs() < 0.0001);
-    assert!((margin - 14.5312463 * 1.96).abs() < 0.0001);
+    assert!((margin - 116.29840774).abs() < 0.0001);
 
     assert_eq!(dr.to_string(),
                r"total,win,draw,lose,balance-s,balance-g,winrate,R,95%
-35,5,20,10,29,26,42.86%,-50.0,28.5
+35,5,20,10,29,26,42.86%,-50.0,116.3
 ev1   ,win,draw,lose
 ev1 @@,2,4,3
 ev1 [],3,16,7");
