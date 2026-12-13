@@ -276,12 +276,14 @@ function calcEloRating() {
     let res1 = txt1.split(',');
     if (res1.length < 3) {
         msg.innerHTML = invalid_data;
+        result.innerHTML = "";
         return;
     }
     for (let i = 0; i < 3; ++i) {
         // 数字じゃない
         if (!Number.isFinite(Number(res1[i]))) {
             msg.innerHTML = invalid_data;
+            result.innerHTML = "";
             return;
         }
     }
@@ -295,6 +297,7 @@ function calcEloRating() {
     let total_w_draw = win + draw + lose;
     if (win < 0 || draw < 0 || lose < 0 || total_w_draw == 0) {
         msg.innerHTML = invalid_data;
+        result.innerHTML = "";
         return;
     }
 
