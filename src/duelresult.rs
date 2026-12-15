@@ -180,9 +180,8 @@ impl DuelResult {
     }
 }
 
-
 #[test]
-fn test_duel_result() {
+fn test_duel_result_1() {
     let dr = DuelResult::new();
     assert_eq!(dr.win, [0 ; SENGO]);
     assert_eq!(dr.lose, [0 ; SENGO]);
@@ -199,7 +198,10 @@ fn test_duel_result() {
     assert_eq!(op.lose, [2, 1]);
     assert_eq!(op.draw, [6, 5]);
     assert_eq!(op.total, 21);
+}
 
+#[test]
+fn test_duel_result_2() {
     let mut dr = DuelResult::new();
     dr.sresult(kifu::SENTEWIN);
     assert_eq!(dr.win[SENTE], 1);
@@ -219,7 +221,10 @@ fn test_duel_result() {
     assert_eq!(dr.draw[SENTE], 0);
     assert_eq!(dr.draw[GOTE], 0);
     assert_eq!(dr.total, 1);
+}
 
+#[test]
+fn test_duel_result_3() {
     let mut dr = DuelResult::new();
     dr.sresult(kifu::DRAW);
     assert_eq!(dr.win[SENTE], 0);
@@ -229,7 +234,10 @@ fn test_duel_result() {
     assert_eq!(dr.draw[SENTE], 1);
     assert_eq!(dr.draw[GOTE], 0);
     assert_eq!(dr.total, 1);
+}
 
+#[test]
+fn test_duel_result_4() {
     let mut dr = DuelResult::new();
     dr.gresult(kifu::SENTEWIN);
     assert_eq!(dr.win[SENTE], 0);
@@ -239,7 +247,10 @@ fn test_duel_result() {
     assert_eq!(dr.draw[SENTE], 0);
     assert_eq!(dr.draw[GOTE], 0);
     assert_eq!(dr.total, 1);
+}
 
+#[test]
+fn test_duel_result_5() {
     let mut dr = DuelResult::new();
     dr.gresult(kifu::GOTEWIN);
     assert_eq!(dr.win[SENTE], 0);
@@ -249,7 +260,10 @@ fn test_duel_result() {
     assert_eq!(dr.draw[SENTE], 0);
     assert_eq!(dr.draw[GOTE], 0);
     assert_eq!(dr.total, 1);
+}
 
+#[test]
+fn test_duel_result_6() {
     let mut dr = DuelResult::new();
     dr.gresult(kifu::DRAW);
     assert_eq!(dr.win[SENTE], 0);
@@ -259,7 +273,10 @@ fn test_duel_result() {
     assert_eq!(dr.draw[SENTE], 0);
     assert_eq!(dr.draw[GOTE], 1);
     assert_eq!(dr.total, 1);
+}
 
+#[test]
+fn test_duel_result_7() {
     let mut dr = DuelResult::new();
     dr.win[SENTE] = 2;
     dr.lose[SENTE] = 3;
@@ -269,13 +286,16 @@ fn test_duel_result() {
     dr.draw[GOTE] = 16;
     dr.total = 35;
     assert!((dr.winrate() - 0.428571429).abs() < 0.0001);
-    let (elo, margin) = dr.elo();
+    let (elo, margin_min, margin_max) = dr.elo();
+    println!("elo:{elo}, mi: {margin_min}, ma: {margin_max}");
     assert!((elo - (-49.9755)).abs() < 0.0001);
-    assert!((margin - 116.29840774).abs() < 0.0001);
+    assert!((margin_min + 128.75995895).abs() < 0.0001);
+    assert!((margin_max - 23.94242514).abs() < 0.0001);
 
-    assert_eq!(dr.to_string(),
-               r"total,win,draw,lose,balance-s,balance-g,winrate,R,95%
-35,5,20,10,29,26,42.86%,-50.0,116.3
+    assert_eq!(
+        dr.to_string(),
+        r"total,win,draw,lose,balance-s,balance-g,winrate,R,95% min,95% max
+35,5,20,10,29,26,42.86%,-50.0,-128.8,23.9
 ev1   ,win,draw,lose
 ev1 @@,2,4,3
 ev1 [],3,16,7");
