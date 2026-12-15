@@ -29,11 +29,11 @@ impl std::fmt::Display for DuelResult {
         let winrate = self.winrate();
         let winrate100 = 100.0 * winrate;
 
-        let (r, confidence_interval) = self.elo();
+        let (r, ci_min, ci_max) = self.elo();
 
         write!(f,
-            r"total,win,draw,lose,balance-s,balance-g,winrate,R,95%
-{},{twin},{tdraw},{tlose},{tsen},{tgo},{winrate100:.2}%,{r:+.1},{confidence_interval:.1}
+            r"total,win,draw,lose,balance-s,balance-g,winrate,R,95% min,95% max
+{},{twin},{tdraw},{tlose},{tsen},{tgo},{winrate100:.2}%,{r:+.1},{ci_min:.1},{ci_max:.1}
 ev1   ,win,draw,lose
 ev1 @@,{},{},{}
 ev1 [],{},{},{}",
@@ -112,22 +112,55 @@ impl DuelResult {
         (twin + tdraw * 0.5) / self.total as f64
     }
 
+    /// calculate wilson score interval
+    /// 
+    /// # Arguments
+    /// - `p` winning rate
+    /// - `n` number of data
+    /// - `z` z-value in z-test. ex.1.96
+    /// 
+    /// # Returns
+    /// min and max wining rate.
+    fn wilson_score_interval(p : f64, n : f64, z : f64) -> (f64, f64) {
+        let z2 = z * z;
+        let t = z * 0.5 / n * (p * (1.0 - p) * 4.0 * n + z2).sqrt();
+        let d = 1.0 + z2 / n;
+        let w_min = (p + z2 * 0.5 / n - t) / d;
+        let w_max = (p + z2 * 0.5 / n + t) / d;
+        (w_min, w_max)
+    }
+
     /// calculate elo rating and 95% confidence interval
     /// 
-    pub fn elo(&self) -> (f64, f64) {
+    pub fn elo(&self) -> (f64, f64, f64) {
         const ELO : f64 = 400f64;
         let winrate = self.winrate();
 
         let r = ELO * (winrate / (1.0 - winrate)).log10();
 
-        let err_margin = if self.total != 0 {
-            let se = (winrate * (1.0 - winrate) * self.total as f64).sqrt();
-            ELO / std::f64::consts::LN_10 / se
+        let (err_margin_min, err_margin_max) = if self.total != 0 {
+            let twin = (self.win[SENTE] + self.win[GOTE]) as f64;
+            let tdraw = (self.draw[SENTE] + self.draw[GOTE]) as f64;
+            let total = self.total as f64;
+            let tlose = total - twin - tdraw;
+            let p = winrate;
+            let p05 = 0.5 - winrate;
+            let p1 = 1.0 - winrate;
+            // let se = (winrate * (1.0 - winrate) * self.total as f64).sqrt();
+            let se_winrate = (p1 * p1 * twin + tlose * p * p + tdraw * p05 * p05).sqrt() / total;
+            // let r_low = ELO * ((winrate - se_winrate) / (1.0 - winrate + se_winrate)).log10();
+            // let r_high = ELO * ((winrate + se_winrate) / (1.0 - winrate - se_winrate)).log10();
+            let r_min =
+                ELO * ((winrate - 1.96 * se_winrate) / (1.0 - winrate + 1.96 * se_winrate)).log10();
+            let r_max =
+                ELO * ((winrate + 1.96 * se_winrate) / (1.0 - winrate - 1.96 * se_winrate)).log10();
+            // ELO / std::f64::consts::LN_10 / se
+            (r_min, r_max)
         } else {
-            0.0
+            (0.0, 0.0)
         };
 
-        (r, err_margin * 1.96)
+        (r, err_margin_min, err_margin_max)
     }
 
     // returns statistics.
@@ -141,7 +174,7 @@ impl DuelResult {
         let winrate = self.winrate();
         let winrate100 = 100.0 * winrate;
 
-        let (r, _confidence_interval) = self.elo();
+        let (r, _ci_min, _ci_max) = self.elo();
 
         format!("{twin},{tdraw},{tlose},{winrate100:.2}%,R{r:+.1}")
     }
