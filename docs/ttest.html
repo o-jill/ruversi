@@ -332,7 +332,7 @@ function calcEloRating() {
         var r_max = ELO * Math.log10((winrate + 1.96 * se) / (1.0 - winrate - 1.96 * se));
         confidencial_interval = r_max - r_min;
         // ウイルソンの信頼区間の計算
-        let wci = wilson_confidence_interval(winrate, total_wo_draw, 1.96);
+        let wci = wilson_score_interval(winrate, total_wo_draw, 1.96);
         r_wci_min = ELO * Math.log10(wci[0] / (1.0 - wci[0]));
         r_wci_max = ELO * Math.log10(wci[1] / (1.0 - wci[1]));
     }
@@ -356,7 +356,7 @@ function calcEloRating() {
         / (1.0 - winrate_draw - 1.96 * se_draw));
     confidencial_interval_draw = (r_draw_max - r_draw_min);
     // ウイルソンの信頼区間の計算
-    let wci = wilson_confidence_interval(winrate_draw, total_w_draw, 1.96);
+    let wci = wilson_score_interval(winrate_draw, total_w_draw, 1.96);
     let r_wci_draw_min = ELO * Math.log10(wci[0] / (1.0 - wci[0]));
     let r_wci_draw_max = ELO * Math.log10(wci[1] / (1.0 - wci[1]));
 
@@ -365,33 +365,44 @@ function calcEloRating() {
         result.innerHTML = "w/o draw: WIN + LOSE = zero...<br>";
     } else {
         result.innerHTML =
-            "w/o draw: " + (winrate * 100).toFixed(2) + "% R: "
-                + r.toFixed(1) + "(" + err_margin_low.toFixed(1)
-                + "~" + err_margin_high.toFixed(1) + ")"
-                + " 95%: " + r_min.toFixed(1) + " ~ " + r_max.toFixed(1)
-                // + " 95%: " + confidencial_interval.toFixed(1) + "<br>";
-                + " Wilson: " + r_wci_min.toFixed(1) + " ~ " + r_wci_max.toFixed(1);
+            "w/o draw: " + (winrate * 100).toFixed(2) + "% ";
+        if (se >= 0) {
+            result.innerHTML +=
+                    "R: " + r.toFixed(1)
+                    + "(" + err_margin_low.toFixed(1)
+                    + " ~ " + err_margin_high.toFixed(1) + ")"
+                    + " 95%: " + r_min.toFixed(1) + " ~ " + r_max.toFixed(1);
+        } else {
+            result.innerHTML += "R: ---.- (---.- ~ ---.-) 95%: ---.- ~ ---.-";
+        }
+        result.innerHTML +=
+            " Wilson: " + r_wci_min.toFixed(1) + " ~ " + r_wci_max.toFixed(1);
         result.innerHTML += "<br>";
     }
 
     // 引き分けを0.5勝
     result.innerHTML +=
-        "draw as 0.5 win: " + (winrate_draw * 100).toFixed(2) + "% R: "
-            + r_draw.toFixed(1) + " (" + err_margin_draw_low.toFixed(1)
-            + "~" + err_margin_draw_high.toFixed(1) + ")"
-            + " 95%: " + r_draw_min.toFixed(1) + " ~ " + r_draw_max.toFixed(1)
-            + " Wilson: " + r_wci_draw_min.toFixed(1) + " ~ " + r_wci_draw_max.toFixed(1)
-            ;
-            // + " 95%: " + confidencial_interval_draw.toFixed(10);
+        "draw as 0.5 win: " + (winrate_draw * 100).toFixed(2) + "% ";
+    if (se_draw >= 0) {
+        result.innerHTML +=
+            "R: " + r_draw.toFixed(1)
+            + " (" + err_margin_draw_low.toFixed(1)
+            + " ~ " + err_margin_draw_high.toFixed(1) + ")"
+            + " 95%: " + r_draw_min.toFixed(1) + " ~ " + r_draw_max.toFixed(1);
+    } else {
+        result.innerHTML += "R: ---.- (---.- ~ ---.-) 95%: ---.- ~ ---.-";
+    }
+    result.innerHTML +=
+        " Wilson: " + r_wci_draw_min.toFixed(1) + " ~ " + r_wci_draw_max.toFixed(1);
 }
 
 /**
  * ウイルソンの信頼区間の計算
  */
-function wilson_confidence_interval(p, n, z) {
+function wilson_score_interval(p, n, z) {
     let z2 = z * z;
-    let w_min = (p + z2 * 0.5 / n - z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / (1 + z2 / n);
-    let w_max = (p + z2 * 0.5 / n + z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n))) / (1 + z2 / n);
+    let w_min = (p + z2 * 0.5 / n - z * 0.5 / n * Math.sqrt(p * (1 - p) * 4 * n + z2)) / (1 + z2 / n);
+    let w_max = (p + z2 * 0.5 / n + z * 0.5 / n * Math.sqrt(p * (1 - p) * 4 * n + z2)) / (1 + z2 / n);
     return [w_min, w_max];
 }
 
