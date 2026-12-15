@@ -33,7 +33,7 @@ impl std::fmt::Display for DuelResult {
 
         write!(f,
             r"total,win,draw,lose,balance-s,balance-g,winrate,R,95% min,95% max
-{},{twin},{tdraw},{tlose},{tsen},{tgo},{winrate100:.2}%,{r:+.1},{ci_min:.1},{ci_max:.1}
+{},{twin},{tdraw},{tlose},{tsen},{tgo},{winrate100:.2}%,{r:+.1},{ci_min:+.1},{ci_max:+.1}
 ev1   ,win,draw,lose
 ev1 @@,{},{},{}
 ev1 [],{},{},{}",
@@ -295,7 +295,7 @@ fn test_duel_result_7() {
     assert_eq!(
         dr.to_string(),
         r"total,win,draw,lose,balance-s,balance-g,winrate,R,95% min,95% max
-35,5,20,10,29,26,42.86%,-50.0,-128.8,23.9
+35,5,20,10,29,26,42.86%,-50.0,-128.8,+23.9
 ev1   ,win,draw,lose
 ev1 @@,2,4,3
 ev1 [],3,16,7");
