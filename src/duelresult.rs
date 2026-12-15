@@ -121,6 +121,7 @@ impl DuelResult {
     /// 
     /// # Returns
     /// min and max wining rate.
+    #[allow(dead_code)]
     fn wilson_score_interval(p : f64, n : f64, z : f64) -> (f64, f64) {
         let z2 = z * z;
         let t = z * 0.5 / n * (p * (1.0 - p) * 4.0 * n + z2).sqrt();
