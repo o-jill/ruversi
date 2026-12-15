@@ -333,6 +333,7 @@ fn duel_para(ev1 : &str, ev2 : &str, duellv : i8, depth : u8, cachesz : usize) {
     if verbose.is_silent() {
         let dr = dresult.lock().unwrap();
         progress_bar_report(n, &dr);
+        eprintln!();
     }
     {
         let dr = dresult.lock().unwrap();
@@ -536,6 +537,7 @@ fn duel_vs_cassio(duellv : i8, depth : u8, cachesz : usize) {
 
     if verbose.is_silent() {
         progress_bar_report(n, &dr);
+        eprintln!();
     }
 
     let d = st.elapsed().as_millis() as f64 * 0.001;
