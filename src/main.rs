@@ -283,18 +283,6 @@ fn duel_para(ev1 : &str, ev2 : &str, duellv : i8, depth : u8, cachesz : usize) {
         if verbose.is_silent() {
             let dr = dresult.lock().unwrap();
             progress_bar_report(n, &dr);
-            // let idx = {
-            //     let dr = dresult.lock().unwrap();
-            //     dr.total as usize
-            // };
-            // const BAR_LENGTH : usize = 30;
-            // let prog = (2 * BAR_LENGTH * idx / n + 1) / 2;
-            // let rest = BAR_LENGTH - prog;
-            // let bar = "=".repeat(prog);
-            // let unbar = " ".repeat(rest);
-            // let res = {dresult.lock().unwrap().to_string_short()};
-
-            // eprint!("[{bar}{unbar}] {idx} / {n} {res}\r");
         }
         // prepare game
         let mut g = game::GameBB::from(rfen);
@@ -342,6 +330,10 @@ fn duel_para(ev1 : &str, ev2 : &str, duellv : i8, depth : u8, cachesz : usize) {
 
     thrd.join().unwrap();
 
+    if verbose.is_silent() {
+        let dr = dresult.lock().unwrap();
+        progress_bar_report(n, &dr);
+    }
     {
         let dr = dresult.lock().unwrap();
         println!("{dr}");
@@ -516,18 +508,6 @@ fn duel_vs_cassio(duellv : i8, depth : u8, cachesz : usize) {
     for rfen in rfentbl.iter() {
         if verbose.is_silent() {
             progress_bar_report(n, &dr);
-            // let idx = {
-            //     let dr = dresult.lock().unwrap();
-            //     dr.total as usize
-            // };
-            // const BAR_LENGTH : usize = 30;
-            // let prog = (2 * BAR_LENGTH * idx / n + 1) / 2;
-            // let rest = BAR_LENGTH - prog;
-            // let bar = "=".repeat(prog);
-            // let unbar = " ".repeat(rest);
-            // let res = {dresult.lock().unwrap().to_string_short()};
-
-            // eprint!("[{bar}{unbar}] {idx} / {n} {res}\r");
         }
         let turn_cassio = bitboard::SENTE;
         // prepare game
@@ -553,6 +533,11 @@ fn duel_vs_cassio(duellv : i8, depth : u8, cachesz : usize) {
 
         println!("{dr}");
     }
+
+    if verbose.is_silent() {
+        progress_bar_report(n, &dr);
+    }
+
     let d = st.elapsed().as_millis() as f64 * 0.001;
     println!("processing time: {d:.2}sec");
 }
