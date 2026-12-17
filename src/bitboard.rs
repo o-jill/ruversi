@@ -218,6 +218,60 @@ macro_rules! _mm_shuffle_order {
     }
 }
 
+/**
+ * avx2命令の_mm_sllv_epi64をsseで実装
+ */
+macro_rules! _mm_sllv_epi64_sse {
+    ($input : expr, $shift : expr) => {
+        {
+            // 下位64ビットのシフト量で全体をシフト
+           let lo = x86_64::_mm_sll_epi64($input, $shift);
+
+            // 上位64ビットのシフト量を下位64ビットに移動させる
+            // (要素0と要素1を入れ替える: 0b01001110 = 0x4E)
+            let count_hi =
+                x86_64::_mm_shuffle_epi32(
+                    $shift, _mm_shuffle_order!(1, 0, 3, 2));
+
+            // 上位用のシフト量で全体をシフト
+            let hi = x86_64::_mm_sll_epi64($input, count_hi);
+
+            // loの下位64ビット と hiの上位64ビット を結合する
+            x86_64::_mm_castpd_si128(
+                x86_64::_mm_shuffle_pd(
+                    x86_64::_mm_castsi128_pd(lo),
+                    x86_64::_mm_castsi128_pd(hi), 2))
+        }
+    }
+}
+
+/**
+ * avx2命令の_mm_srlv_epi64をsseで実装
+ */
+macro_rules! _mm_srlv_epi64_sse {
+    ($input : expr, $shift : expr) => {
+        {
+            // 下位64ビットのシフト量で全体をシフト
+           let lo = x86_64::_mm_srl_epi64($input, $shift);
+
+            // 上位64ビットのシフト量を下位64ビットに移動させる
+            // (要素0と要素1を入れ替える: 0b01001110 = 0x4E)
+            let count_hi =
+                x86_64::_mm_shuffle_epi32(
+                    $shift, _mm_shuffle_order!(1, 0, 3, 2));
+
+            // 上位用のシフト量で全体をシフト
+            let hi = x86_64::_mm_srl_epi64($input, count_hi);
+
+            // loの下位64ビット と hiの上位64ビット を結合する
+            x86_64::_mm_castpd_si128(
+                x86_64::_mm_shuffle_pd(
+                    x86_64::_mm_castsi128_pd(lo),
+                    x86_64::_mm_castsi128_pd(hi), 2))
+        }
+    }
+}
+
 // ある方向にたどっていってひっくり返せる位置のビットたちを返す
 //
 // ex. let legal = check_reverse_dir_gt!(mine, oppo, empties, 1, 8, MASK_RIGHT, MASK_NONE);
@@ -234,14 +288,14 @@ macro_rules! check_reverse_dir_gt {
                 let masks = x86_64::_mm_set_epi64x($mask1 as i64, $mask2 as i64);
                 let candidate = x86_64::_mm_and_si128(
                     empty, x86_64::_mm_and_si128(
-                        masks, x86_64::_mm_srlv_epi64(oppo, shiftval)));
+                        masks, _mm_srlv_epi64_sse!(oppo, shiftval)));
                 let mut shifted = x86_64::_mm_set_epi64x($mine as i64, $mine as i64);
                 let mut legal = x86_64::_mm_setzero_si128();
                 while x86_64::_mm_testz_si128(shifted, masks) == 0 {
                     // 隣のマスへ
                     // shifted = (shifted $shift_dir ($shift_val)) & $mask;
                     shifted = x86_64::_mm_and_si128(
-                        masks, x86_64::_mm_srlv_epi64(shifted, shiftval));
+                        masks, _mm_srlv_epi64_sse!(shifted, shiftval));
                     // legal |= shifted & candidate;  // 置けるマス
                     legal = x86_64::_mm_or_si128(
                         legal, x86_64::_mm_and_si128(shifted, candidate));
@@ -320,14 +374,14 @@ macro_rules! check_reverse_dir_lt {
                 let masks = x86_64::_mm_set_epi64x($mask1 as i64, $mask2 as i64);
                 let candidate = x86_64::_mm_and_si128(
                     empty, x86_64::_mm_and_si128(
-                        masks, x86_64::_mm_sllv_epi64(oppo, shiftval)));
+                        masks, _mm_sllv_epi64_sse!(oppo, shiftval)));
                 let mut shifted = x86_64::_mm_set_epi64x($mine as i64, $mine as i64);
                 let mut legal = x86_64::_mm_setzero_si128();
                 while x86_64::_mm_testz_si128(shifted, masks) == 0 {
                     // 隣のマスへ
                     // shifted = (shifted $shift_dir ($shift_val)) & $mask;
                     shifted = x86_64::_mm_and_si128(
-                        masks, x86_64::_mm_sllv_epi64(shifted, shiftval));
+                        masks, _mm_sllv_epi64_sse!(shifted, shiftval));
                     // legal |= shifted & candidate;  // 置けるマス
                     legal = x86_64::_mm_or_si128(
                         legal, x86_64::_mm_and_si128(shifted, candidate));
