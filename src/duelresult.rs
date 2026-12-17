@@ -29,11 +29,11 @@ impl std::fmt::Display for DuelResult {
         let winrate = self.winrate();
         let winrate100 = 100.0 * winrate;
 
-        let (r, confidence_interval) = self.elo();
+        let (r, ci_min, ci_max) = self.elo();
 
         write!(f,
-            r"total,win,draw,lose,balance-s,balance-g,winrate,R,95%
-{},{twin},{tdraw},{tlose},{tsen},{tgo},{winrate100:.2}%,{r:+.1},{confidence_interval:.1}
+            r"total,win,draw,lose,balance-s,balance-g,winrate,R,95% min,95% max
+{},{twin},{tdraw},{tlose},{tsen},{tgo},{winrate100:.2}%,{r:+.1},{ci_min:+.1},{ci_max:+.1}
 ev1   ,win,draw,lose
 ev1 @@,{},{},{}
 ev1 [],{},{},{}",
@@ -112,28 +112,77 @@ impl DuelResult {
         (twin + tdraw * 0.5) / self.total as f64
     }
 
+    /// calculate wilson score interval
+    /// 
+    /// # Arguments
+    /// - `p` winning rate
+    /// - `n` number of data
+    /// - `z` z-value in z-test. ex.1.96
+    /// 
+    /// # Returns
+    /// min and max wining rate.
+    #[allow(dead_code)]
+    fn wilson_score_interval(p : f64, n : f64, z : f64) -> (f64, f64) {
+        let z2 = z * z;
+        let t = z * 0.5 / n * (p * (1.0 - p) * 4.0 * n + z2).sqrt();
+        let d = 1.0 + z2 / n;
+        let w_min = (p + z2 * 0.5 / n - t) / d;
+        let w_max = (p + z2 * 0.5 / n + t) / d;
+        (w_min, w_max)
+    }
+
     /// calculate elo rating and 95% confidence interval
     /// 
-    pub fn elo(&self) -> (f64, f64) {
+    pub fn elo(&self) -> (f64, f64, f64) {
         const ELO : f64 = 400f64;
         let winrate = self.winrate();
 
         let r = ELO * (winrate / (1.0 - winrate)).log10();
 
-        let err_margin = if self.total != 0 {
-            let se = (winrate * (1.0 - winrate) / self.total as f64).sqrt();
-            ELO / std::f64::consts::LN_10 * se
+        let (err_margin_min, err_margin_max) = if self.total != 0 {
+            let twin = (self.win[SENTE] + self.win[GOTE]) as f64;
+            let tdraw = (self.draw[SENTE] + self.draw[GOTE]) as f64;
+            let total = self.total as f64;
+            let tlose = total - twin - tdraw;
+            let p = winrate;
+            let p05 = 0.5 - winrate;
+            let p1 = 1.0 - winrate;
+            // let se = (winrate * (1.0 - winrate) * self.total as f64).sqrt();
+            let se_winrate = (p1 * p1 * twin + tlose * p * p + tdraw * p05 * p05).sqrt() / total;
+            // let r_low = ELO * ((winrate - se_winrate) / (1.0 - winrate + se_winrate)).log10();
+            // let r_high = ELO * ((winrate + se_winrate) / (1.0 - winrate - se_winrate)).log10();
+            let r_min =
+                ELO * ((winrate - 1.96 * se_winrate) / (1.0 - winrate + 1.96 * se_winrate)).log10();
+            let r_max =
+                ELO * ((winrate + 1.96 * se_winrate) / (1.0 - winrate - 1.96 * se_winrate)).log10();
+            // ELO / std::f64::consts::LN_10 / se
+            (r_min, r_max)
         } else {
-            0.0
+            (0.0, 0.0)
         };
 
-        (r, err_margin * 1.96)
+        (r, err_margin_min, err_margin_max)
+    }
+
+    // returns statistics.
+    pub fn to_string_short(&self) -> String {
+        if self.total == 0 {return "-,-,-,-%,R-".to_string();}
+
+        let twin = self.win[SENTE] + self.win[GOTE];
+        let tdraw = self.draw[SENTE] + self.draw[GOTE];
+        let tlose = self.lose[SENTE] + self.lose[GOTE];
+
+        let winrate = self.winrate();
+        let winrate100 = 100.0 * winrate;
+
+        let (r, _ci_min, _ci_max) = self.elo();
+
+        format!("{twin},{tdraw},{tlose},{winrate100:.2}%,R{r:+.1}")
     }
 }
 
-
 #[test]
-fn test_duel_result() {
+fn test_duel_result_1() {
     let dr = DuelResult::new();
     assert_eq!(dr.win, [0 ; SENGO]);
     assert_eq!(dr.lose, [0 ; SENGO]);
@@ -150,7 +199,10 @@ fn test_duel_result() {
     assert_eq!(op.lose, [2, 1]);
     assert_eq!(op.draw, [6, 5]);
     assert_eq!(op.total, 21);
+}
 
+#[test]
+fn test_duel_result_2() {
     let mut dr = DuelResult::new();
     dr.sresult(kifu::SENTEWIN);
     assert_eq!(dr.win[SENTE], 1);
@@ -170,7 +222,10 @@ fn test_duel_result() {
     assert_eq!(dr.draw[SENTE], 0);
     assert_eq!(dr.draw[GOTE], 0);
     assert_eq!(dr.total, 1);
+}
 
+#[test]
+fn test_duel_result_3() {
     let mut dr = DuelResult::new();
     dr.sresult(kifu::DRAW);
     assert_eq!(dr.win[SENTE], 0);
@@ -180,7 +235,10 @@ fn test_duel_result() {
     assert_eq!(dr.draw[SENTE], 1);
     assert_eq!(dr.draw[GOTE], 0);
     assert_eq!(dr.total, 1);
+}
 
+#[test]
+fn test_duel_result_4() {
     let mut dr = DuelResult::new();
     dr.gresult(kifu::SENTEWIN);
     assert_eq!(dr.win[SENTE], 0);
@@ -190,7 +248,10 @@ fn test_duel_result() {
     assert_eq!(dr.draw[SENTE], 0);
     assert_eq!(dr.draw[GOTE], 0);
     assert_eq!(dr.total, 1);
+}
 
+#[test]
+fn test_duel_result_5() {
     let mut dr = DuelResult::new();
     dr.gresult(kifu::GOTEWIN);
     assert_eq!(dr.win[SENTE], 0);
@@ -200,7 +261,10 @@ fn test_duel_result() {
     assert_eq!(dr.draw[SENTE], 0);
     assert_eq!(dr.draw[GOTE], 0);
     assert_eq!(dr.total, 1);
+}
 
+#[test]
+fn test_duel_result_6() {
     let mut dr = DuelResult::new();
     dr.gresult(kifu::DRAW);
     assert_eq!(dr.win[SENTE], 0);
@@ -210,7 +274,10 @@ fn test_duel_result() {
     assert_eq!(dr.draw[SENTE], 0);
     assert_eq!(dr.draw[GOTE], 1);
     assert_eq!(dr.total, 1);
+}
 
+#[test]
+fn test_duel_result_7() {
     let mut dr = DuelResult::new();
     dr.win[SENTE] = 2;
     dr.lose[SENTE] = 3;
@@ -220,13 +287,16 @@ fn test_duel_result() {
     dr.draw[GOTE] = 16;
     dr.total = 35;
     assert!((dr.winrate() - 0.428571429).abs() < 0.0001);
-    let (elo, margin) = dr.elo();
+    let (elo, margin_min, margin_max) = dr.elo();
+    println!("elo:{elo}, mi: {margin_min}, ma: {margin_max}");
     assert!((elo - (-49.9755)).abs() < 0.0001);
-    assert!((margin - 14.5312463 * 1.96).abs() < 0.0001);
+    assert!((margin_min + 128.75995895).abs() < 0.0001);
+    assert!((margin_max - 23.94242514).abs() < 0.0001);
 
-    assert_eq!(dr.to_string(),
-               r"total,win,draw,lose,balance-s,balance-g,winrate,R,95%
-35,5,20,10,29,26,42.86%,-50.0,28.5
+    assert_eq!(
+        dr.to_string(),
+        r"total,win,draw,lose,balance-s,balance-g,winrate,R,95% min,95% max
+35,5,20,10,29,26,42.86%,-50.0,-128.8,+23.9
 ev1   ,win,draw,lose
 ev1 @@,2,4,3
 ev1 [],3,16,7");

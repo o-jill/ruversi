@@ -177,7 +177,9 @@ impl NodeBB {
             return None;
         }
         // no more empty cells
-        let _moves = ban.genmove()?;
+        if ban.is_full() {
+            return None;
+        }
 
         let node = nd;
 
@@ -265,7 +267,9 @@ impl NodeBB {
             return None;
         }
         // no more empty cells
-        let _moves = ban.genmove()?;
+        if ban.is_full() {
+            return None;
+        }
 
         let node = nd;
 
@@ -366,8 +370,10 @@ impl NodeBB {
             panic!("moves.is_none() nblank == 0 should work!");
             // return -ban.countf32();
         }
-        let mut moves = moves.unwrap();
-        if moves.len() > 1 {
+        let moves = moves.unwrap();
+        let mv_and_val = if moves.len() <= 1 {
+            vec![(moves[0], -9999f32)]
+        } else {
             // shallow search for move ordering.
             let fteban = teban as f32;
             let mut aval = moves.iter().enumerate().map(|(i, &mv)| {
@@ -375,7 +381,7 @@ impl NodeBB {
                 if depth < D {  // depth:1
                     let newban = ban.r#move(mv).unwrap();
                     let val = -NodeBB::evalwtt(&newban, wei, tt);
-                    (i, val)
+                    (mv, val)  // 候補手, 評価値
                 } else {  // depth:2
                     let newban = ban.r#move(mv).unwrap();
                     let value = match newban.genmove() {
@@ -390,17 +396,18 @@ impl NodeBB {
                             ).collect::<Vec<_>>().into_iter().reduce(f32::max).unwrap()
                         },
                     };
-                    (i, value)
+                    (mv, value)  // 候補手, 評価値
                 }
             }).collect::<Vec<_>>();
             aval.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-            moves = aval.iter().map(|(i, _val)| moves[*i]).collect::<Vec<_>>();
-        }
+            aval
+        };
         // println!("moves:{:?}", moves);
         node.child.reserve(moves.len());
         // let mut maxval = newalpha;
         let mut maxval = -9999.0;
-        for mv in moves {
+        for (mv, _val) in mv_and_val {
+        // for mv in moves {
             let newban = ban.r#move(mv).unwrap();
             let ch = if let Some(nd)
                 = node.child.iter_mut().find(|n| n.xy == mv) {
@@ -469,7 +476,7 @@ impl NodeBB {
                 if depth < D {  // depth:1
                     let newban = ban.r#move(mv).unwrap();
                     let val = NodeBB::evalwtt(&newban, wei, tt);
-                    (i, -val)
+                    (mv, -val)
                 } else {  // depth:2
                     let newban = ban.r#move(mv).unwrap();
                     let value = match newban.genmove() {
@@ -484,11 +491,14 @@ impl NodeBB {
                             ).collect::<Vec<_>>().into_iter().reduce(f32::max).unwrap()
                         },
                     };
-                    (i, value)
+                    (mv, value)
                 }
             }).collect::<Vec<_>>();
             aval.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-            moves = aval.iter().map(|(i, _val)| moves[*i]).collect::<Vec<_>>();
+            // moves = aval.iter().map(|(i, _val)| moves[*i]).collect::<Vec<_>>();
+            for (mv, &(av, _val)) in moves.iter_mut().zip(aval.iter()) {
+                *mv = av;
+            }
         }
 
         node.child.reserve(moves.len());
