@@ -330,8 +330,10 @@ function calcEloRating() {
             err_margin_low = r_low;
             err_margin_high = r_high;
             // 95%信頼区間の計算
-            r_min = ELO * Math.log10((winrate - 1.96 * se) / (1.0 - winrate + 1.96 * se));
-            r_max = ELO * Math.log10((winrate + 1.96 * se) / (1.0 - winrate - 1.96 * se));
+            let wr_ci_min = Math.max(winrate - 1.96 * se, 0.0);
+            let wr_ci_max = Math.min(winrate + 1.96 * se, 1.0);
+            r_min = ELO * Math.log10(wr_ci_min / (1.0 - wr_ci_min));
+            r_max = ELO * Math.log10(wr_ci_max / (1.0 - wr_ci_max));
             confidencial_interval = r_max - r_min;
         }
 
@@ -358,10 +360,10 @@ function calcEloRating() {
         err_margin_draw_low = r_draw_low;
         err_margin_draw_high = r_draw_high;
         // 95%信頼区間の計算
-        r_draw_min = ELO * Math.log10((winrate_draw - 1.96 * se_draw)
-            / (1.0 - winrate_draw + 1.96 * se_draw));
-        r_draw_max = ELO * Math.log10((winrate_draw + 1.96 * se_draw)
-            / (1.0 - winrate_draw - 1.96 * se_draw));
+        let wr_ci_min = Math.max(winrate_draw - 1.96 * se_draw, 0.0);
+        let wr_ci_max = Math.min(winrate_draw + 1.96 * se_draw, 1.0);
+        r_draw_min = ELO * Math.log10(wr_ci_min / (1.0 - wr_ci_min));
+        r_draw_max = ELO * Math.log10(wr_ci_max / (1.0 - wr_ci_max));
         confidencial_interval_draw = (r_draw_max - r_draw_min);
     }
     // ウイルソンの信頼区間の計算
@@ -412,6 +414,8 @@ function wilson_score_interval(p, n, z) {
     let z2 = z * z;
     let w_min = (p + z2 * 0.5 / n - z * 0.5 / n * Math.sqrt(p * (1 - p) * 4 * n + z2)) / (1 + z2 / n);
     let w_max = (p + z2 * 0.5 / n + z * 0.5 / n * Math.sqrt(p * (1 - p) * 4 * n + z2)) / (1 + z2 / n);
+    if (w_min < 0) {w_min = 0.0;}
+    if (w_max > 1) {w_max = 1.0;}
     return [w_min, w_max];
 }
 
