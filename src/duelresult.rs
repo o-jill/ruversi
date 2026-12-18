@@ -128,7 +128,7 @@ impl DuelResult {
         let d = 1.0 + z2 / n;
         let w_min = (p + z2 * 0.5 / n - t) / d;
         let w_max = (p + z2 * 0.5 / n + t) / d;
-        (w_min, w_max)
+        (w_min.max(0.0), w_max.min(1.0))
     }
 
     /// calculate elo rating and 95% confidence interval
@@ -151,10 +151,10 @@ impl DuelResult {
             let se_winrate = (p1 * p1 * twin + tlose * p * p + tdraw * p05 * p05).sqrt() / total;
             // let r_low = ELO * ((winrate - se_winrate) / (1.0 - winrate + se_winrate)).log10();
             // let r_high = ELO * ((winrate + se_winrate) / (1.0 - winrate - se_winrate)).log10();
-            let r_min =
-                ELO * ((winrate - 1.96 * se_winrate) / (1.0 - winrate + 1.96 * se_winrate)).log10();
-            let r_max =
-                ELO * ((winrate + 1.96 * se_winrate) / (1.0 - winrate - 1.96 * se_winrate)).log10();
+            let wr_ci_min = (winrate - 1.96 * se_winrate).max(0.0);
+            let wr_ci_max = (winrate + 1.96 * se_winrate).min(1.0);
+            let r_min = ELO * (wr_ci_min / (1.0 - wr_ci_min)).log10();
+            let r_max = ELO * (wr_ci_max / (1.0 - wr_ci_max)).log10();
             // ELO / std::f64::consts::LN_10 / se
             (r_min, r_max)
         } else {
