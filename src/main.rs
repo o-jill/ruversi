@@ -179,11 +179,12 @@ fn gen_kifu(n : Option<usize>, depth : u8, cachesz : usize) {
 ///
 /// bar, # of plays, statistics
 fn progress_bar_report(n : usize, dr : &duelresult::DuelResult) {
-    let idx = dr.total as usize;
+    let idx = (dr.total as usize).min(n);
     let res = dr.to_string_short();
     const BAR_LENGTH : usize = 30;
     let prog = (2 * BAR_LENGTH * idx / n + 1) / 2;
     let rest = BAR_LENGTH - prog;
+    // eprint!("{idx}_{n}_{prog}_{rest} ");
     let bar = "=".repeat(prog);
     let unbar = " ".repeat(rest);
 
